@@ -1,11 +1,23 @@
 # Learn Raku
 
-I use this repository as my learning and showcase space for Raku: small programs, notes, and experiments as I work through the language.
+I use this repository as my learning and showcase space for Raku: small
+programs, notes, and experiments as I work through the language.
 
-## Status
+The first sample app is **SwarmLog**, a grammar-based parser and
+summariser for Pi/tmux swarm log lines. It reads lines like
 
-Planned — this repository is a placeholder with standard scaffolding only. No code yet.
+```text
+2026-12-22T09:15:41Z [ERROR] worker-2 task=prompt-42 retry=2 dur=98.4s | Basalt returned 429, backing off
+```
 
-## Pages
+and reports events by level and agent, problems, total tokens and exact
+cost, the slowest task, agents that never reported, and any lines it
+could not parse. Run it with `raku bin/swarm-log examples/swarm.log`;
+see the README for options (`--level`, `--agent`, `--expect`, `--json`,
+`--fail-on-error`).
 
-- [AI Lessons Learned](AI-Lessons-Learned)
+Pages:
+
+- [Ideas](Ideas) — extension ideas found while building
+- [AI-Lessons-Learned](AI-Lessons-Learned) — what the AI got wrong, what Raku taught
+- [Build-Log](Build-Log) — how the sample app was built

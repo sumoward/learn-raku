@@ -1,0 +1,15 @@
+Swarm log summary
+  events parsed : 11  (unparsed lines: 2)
+  time span     : 2026-12-22T09:14:03Z .. 2026-12-22T09:25:02Z
+  by level      : DEBUG=3 ERROR=1 INFO=6 WARN=1
+  by agent      : lead=3 worker-1=2 worker-2=4 worker-3=2
+  missing agents: worker-4
+  total tokens  : 14435
+  total cost    : $0.3000 (exact Rat arithmetic)
+  slowest       : lead task=prompt-42 628s — merging worker branches
+  problems (2):
+    2026-12-22T09:15:41Z [ERROR] worker-2 task=prompt-42 | Basalt returned 429, backing off
+    2026-12-22T09:17:20Z [WARN] worker-2 task=prompt-42 | retrying after backoff
+  unparsed lines:
+    this line is not a swarm log line at all
+    2026-12-22T09:26:00Z [NOTICE] lead task=prompt-43 | unknown level, should not parse

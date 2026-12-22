@@ -1,0 +1,14 @@
+# Pi swarm run, 22 December 2026 — lead plus three workers on the Legion.
+2026-12-22T09:14:03Z [INFO] lead task=prompt-42 pane=%3 tokens=0 cost=0.00 | dispatching 3 workers
+2026-12-22T09:14:05Z [DEBUG] worker-1 task=prompt-42 pane=%4 model=basalt/qwen4 | picked up sub-task: grammar tests
+2026-12-22T09:14:06Z [DEBUG] worker-2 task=prompt-42 pane=%5 model=basalt/qwen4 | picked up sub-task: CLI summary
+2026-12-22T09:14:07Z [DEBUG] worker-3 task=prompt-42 pane=%6 model=basalt/qwen4 | picked up sub-task: wiki pages
+2026-12-22T09:15:41Z [ERROR] worker-2 task=prompt-42 model=basalt/qwen4 retry=2 dur=98.4s | Basalt returned 429, backing off
+2026-12-22T09:17:20Z [WARN] worker-2 task=prompt-42 retry=3 | retrying after backoff
+2026-12-22T09:19:02Z [INFO] worker-1 task=prompt-42 tokens=4210 cost=0.00 dur=297.0s | sub-task done, tests green
+2026-12-22T09:21:47Z [INFO] worker-3 task=prompt-42 tokens=3105 cost=0.00 dur=460.0s | sub-task done, wiki drafted
+2026-12-22T09:24:10Z [INFO] worker-2 task=prompt-42 tokens=5230 cost=0.10 dur=603.0s | sub-task done after retry
+2026-12-22T09:24:31Z [INFO] lead task=prompt-42 tokens=1890 cost=0.20 dur=628.0s | merging worker branches
+2026-12-22T09:25:02Z [INFO] lead task=prompt-42 | prompt-42 complete, ledger updated
+this line is not a swarm log line at all
+2026-12-22T09:26:00Z [NOTICE] lead task=prompt-43 | unknown level, should not parse

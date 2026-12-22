@@ -1,0 +1,1 @@
+{"auth":"github:sumoward","depends":[],"description":"Grammar-based parser and summariser for Pi/tmux swarm log lines","license":"MIT","name":"SwarmLog","provides":{"SwarmLog":"lib/SwarmLog.rakumod"},"source-url":"https://github.com/sumoward/learn-raku","test-depends":[],"version":"0.1.0"}
