@@ -118,8 +118,17 @@ subtest 'text reports render log controls visibly' => {
 };
 
 subtest 'I/O lesson samples lines without emitting raw terminal controls' => {
-    my $path = $*TMPDIR.add("swarm-log-lesson-$*PID.log");
-    LEAVE $path.unlink;
+    my $template = $*TMPDIR.add('swarm-log-lesson-XXXXXX').absolute;
+    my $mktemp = run 'mktemp', '-d', $template, :out;
+    my $dirname = $mktemp.out.slurp.chomp;
+    die 'Cannot create a temporary directory for the lesson fixture'
+        unless $mktemp.exitcode == 0 && $dirname.chars;
+    my $dir = $dirname.IO;
+    my $path = $dir.add('input.log');
+    LEAVE {
+        $path.unlink if $path.defined && $path.e;
+        $dir.rmdir if $dir.defined;
+    }
     my $esc = 27.chr;
     my $c1 = 155.chr;
     $path.spurt("before{$esc}after{$c1}\nsecond line\n");
