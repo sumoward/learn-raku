@@ -45,9 +45,7 @@ class Event is export {
     }
 }
 
-# The grammar is the parser. `token` rules are ratcheting (no
-# backtracking), which keeps matching fast and failures predictable;
-# `rule` would allow backtracking and ignore whitespace (sigspace).
+# Both `token` and `rule` ratchet; `rule` also enables sigspace.
 grammar Grammar is export {
     token TOP {
         ^ <timestamp> \h+ '[' <level> ']' \h+ <agent>
@@ -56,9 +54,9 @@ grammar Grammar is export {
     }
 
     token timestamp {
-        \d ** 4 '-' \d ** 2 '-' \d ** 2 'T'
-        \d ** 2 ':' \d ** 2 ':' \d ** 2 [ '.' \d+ ]?
-        [ 'Z' | <[+-]> \d ** 2 ':' \d ** 2 ]
+        <[0..9]> ** 4 '-' <[0..9]> ** 2 '-' <[0..9]> ** 2 'T'
+        <[0..9]> ** 2 ':' <[0..9]> ** 2 ':' <[0..9]> ** 2 [ '.' <[0..9]>+ ]?
+        [ 'Z' | <[+-]> <[0..9]> ** 2 ':' <[0..9]> ** 2 ]
     }
 
     # Alternation in a token is longest-token matching, not first-match:
@@ -68,8 +66,19 @@ grammar Grammar is export {
     token agent { <[\w-]>+ }
     token field { <key> '=' <value> }
     token key   { <[\w-]>+ }
-    token value { '"' <-["]>* '"' | <-[\s|]>+ }
+    token value { '"' <-["\v]>* '"' | <-[\s|"]>+ }
     token message { .+ }
+}
+
+my token decimal { <[0..9]>+ [ '.' <[0..9]>+ ]? | '.' <[0..9]>+ }
+
+sub valid-field(Str $key, Str $value --> Bool) {
+    given $key {
+        when 'tokens' { so $value ~~ /^ <[0..9]>+ $/ }
+        when 'cost'   { so $value ~~ /^ <decimal> $/ }
+        when 'dur'    { so $value ~~ /^ <decimal> 's'? $/ }
+        default       { True }
+    }
 }
 
 # Actions run as grammar rules match; `make` attaches a built value to
@@ -85,12 +94,22 @@ class Actions is export {
     }
 
     method TOP($/) {
+        my $timestamp = try DateTime.new($<timestamp>.Str);
+        return unless $timestamp.defined;
+
+        my %fields;
+        for $<field>.List -> $field {
+            my ($key, $value) = $field.made.kv;
+            return unless valid-field($key, $value);
+            %fields{$key} = $value;
+        }
+
         make Event.new(
-            timestamp => DateTime.new($<timestamp>.Str),
+            :$timestamp,
             level     => Level::{$<level>.Str},
             agent     => $<agent>.Str,
             message   => $<message>.Str.trim,
-            fields    => $<field>.map(*.made).hash,
+            :%fields,
         );
     }
 }
@@ -98,7 +117,7 @@ class Actions is export {
 # Parse one line. Returns an Event, or Nil if the line does not match.
 sub parse-line(Str $line --> Event) is export {
     my $match = Grammar.parse($line, actions => Actions.new);
-    $match ?? $match.made !! Nil;
+    $match ?? ($match.made // Nil) !! Nil;
 }
 
 # Parse many lines, separating events from lines we could not read.
@@ -141,7 +160,7 @@ sub summarise(@events, :@expect --> Hash) is export {
         agents      => $by-agent.keys.sort.Array,
         problems    => @problems.map(*.gist).Array,
         total-tokens => @events.map(*.tokens).sum,
-        total-cost  => @events.map(*.cost).sum,
+        total-cost  => @events.map(*.cost.FatRat).sum,
         slowest     => $slowest ?? %(
             agent   => $slowest.agent,
             task    => $slowest.task,
@@ -164,12 +183,46 @@ sub summarise(@events, :@expect --> Hash) is export {
 # chosen by the argument's type at call time. (Raku core has no JSON;
 # JSON::Fast from the ecosystem is the usual choice for real work.)
 multi sub to-json(Str $s --> Str) is export {
-    '"' ~ $s.subst('\\', '\\\\', :g).subst('"', '\\"', :g)
-            .subst("\n", '\\n', :g).subst("\t", '\\t', :g) ~ '"';
+    '"' ~ $s.ords.map(-> $codepoint {
+        given $codepoint {
+            when  8 { '\\b' }
+            when  9 { '\\t' }
+            when 10 { '\\n' }
+            when 12 { '\\f' }
+            when 13 { '\\r' }
+            when 34 { '\\"' }
+            when 92 { '\\\\' }
+            when 0..31 { sprintf '\\u%04x', $_ }
+            default { .chr }
+        }
+    }).join ~ '"';
 }
 multi sub to-json(Bool $b --> Str) { $b ?? 'true' !! 'false' }
 multi sub to-json(Int $n --> Str)  { ~$n }
-multi sub to-json(Rat $r --> Str)  { sprintf '%.4f', $r }
+multi sub to-json(Rational:D $r --> Str) {
+    my ($numerator, $denominator) = $r.nude;
+    die 'JSON cannot represent a non-finite rational' unless $denominator;
+
+    # A reduced fraction terminates in base 10 only with factors 2 and 5.
+    my $remaining = $denominator;
+    $remaining div= 2 while $remaining %% 2;
+    $remaining div= 5 while $remaining %% 5;
+    die 'JSON cannot represent this rational exactly' unless $remaining == 1;
+
+    my $magnitude = $numerator.abs;
+    my $whole = $magnitude div $denominator;
+    my $remainder = $magnitude mod $denominator;
+    my $decimal = ($numerator < 0 ?? '-' !! '') ~ $whole;
+    if $remainder {
+        $decimal ~= '.';
+        while $remainder {
+            $remainder *= 10;
+            $decimal ~= $remainder div $denominator;
+            $remainder mod= $denominator;
+        }
+    }
+    $decimal;
+}
 multi sub to-json(Any:U $ --> Str) { 'null' }  # Nil and other type objects
 multi sub to-json(@items --> Str) {
     '[' ~ @items.map({ to-json($_) }).join(', ') ~ ']';

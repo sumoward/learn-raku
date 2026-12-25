@@ -1,0 +1,34 @@
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        rakudo: ["2022.02", "2026.11"]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: Raku/setup-raku@8602b3572876ee7a5e304837c3183cf913a78f47 # v1
+        with:
+          raku-version: ${{ matrix.rakudo }}
+      - name: Run tests
+        run: prove -v -e 'raku -Ilib' t/*.t
+      - name: Check text and JSON demo reports
+        run: |
+          raku bin/swarm-log --expect=lead,worker-1,worker-2,worker-3,worker-4 examples/swarm.log | diff -u examples/demo-output.txt -
+          raku bin/swarm-log --json examples/swarm.log | python3 -m json.tool
+      - name: Run the lessons
+        run: |
+          for lesson in lessons/*.raku; do
+            printf '\n--- %s ---\n' "$lesson"
+            raku "$lesson"
+          done

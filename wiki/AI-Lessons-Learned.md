@@ -9,12 +9,11 @@ What the AI got wrong while building SwarmLog, and what Raku taught.
   longest-token alternation; an actions class builds objects with
   `make`/`.made` as rules match. Parsing a log line reads like the
   format specification itself.
-- **Decimals are exact.** `0.1 + 0.2` is `0.3` because decimal literals
-  are `Rat`. Money sums need no rounding strategy.
+- **Decimals can stay exact.** `0.1 + 0.2` is `0.3` because these
+  literals are `Rat`. Keep report formatting separate from the sum.
 - **`MAIN` is the CLI framework.** Named parameters become `--options`,
-  `Bool` parameters become flags, `--help` is generated — and parameter
-  types drive coercion: a `Level`-typed parameter makes `--level=WARN`
-  arrive as the enum value.
+  `Bool` parameters become flags, and `--help` is generated. Coercion
+  behavior is worth checking on the compiler versions you support.
 - **Junctions, bags and sets are core.** `$agent eq any(@wanted)`,
   `Bag` for counted sets, `(Set.new(@expect) (-) Set.new(@seen))` for
   "who never reported" — each is one expression.
@@ -23,7 +22,7 @@ What the AI got wrong while building SwarmLog, and what Raku taught.
 - **Enums are real types** with names and ordinals, so severity filtering
   is a numeric comparison and `[NOTICE]` simply does not match the grammar.
 
-## What the AI got wrong
+## What the AI got wrong in the original build
 
 1. **Assumed the toolchain existed.** No `raku` on the box; `apt` crawled
    for minutes. The portable Rakudo tarball from rakudo.org worked
@@ -57,3 +56,25 @@ What the AI got wrong while building SwarmLog, and what Raku taught.
    before the fields would have needed backtracking that ratcheting
    `token`s refuse to do. Fields-then-`|`-then-message parses in one
    left-to-right pass.
+
+## What the review surfaced
+
+1. **A date-shaped string isn't necessarily a date.** The grammar
+   accepted the shape of `2026-02-30`, but `DateTime.new` threw in the
+   action. The regression test puts invalid records beside valid ones
+   to verify that one bad record neither stops the report nor hides
+   the records around it.
+2. **Exact arithmetic doesn't guarantee exact output.** Formatting a
+   rational with `%.4f` turned `0.00001` into `0.0000` in JSON.
+   Four places are useful in the text report; the JSON writer now
+   emits terminating decimals exactly. Review verified the result
+   with a separate JSON decoder as well as Raku tests.
+3. **Test CLI binding on both Rakudo releases.** The original
+   `Level` parameter accepted `--level=WARN` on 2026.11 but printed
+   usage and exited 2 on 2022.02. The CLI now receives a string and
+   explicitly maps it to the enum, with process tests on both releases.
+4. **`rule` isn't the backtracking form.** Both `token` and `rule`
+   ratchet by default. `rule` adds `:sigspace`; `regex` backtracks by
+   default. A tiny runnable comparison in the
+   [grammar lesson](https://github.com/sumoward/learn-raku/blob/master/lessons/02-grammars-and-actions.raku)
+   shows the difference more clearly than a comment alone.
