@@ -1,17 +1,18 @@
 use Test;
 
-plan 5;
+plan 6;
 
 my $root = $?FILE.IO.absolute.IO.parent.parent;
 my $script = $root.add('bin/swarm-log').Str;
 my $example = $root.add('examples/swarm.log').Str;
+my $io-lesson = $root.add('lessons/07-main-cli-and-io.raku').Str;
 my $prefix = '2026-02-28T09:00:00Z';
 my $input = "$prefix [INFO] lead cost=0.00001 | first\n"
     ~ "$prefix [WARN] worker-2 | second\n"
     ~ "$prefix [ERROR] worker-3 | third\n";
 
-sub cli(Str $stdin, *@args --> Hash) {
-    my $proc = Proc::Async.new($*EXECUTABLE.Str, $script, |@args, :w);
+sub run-script(Str $program, Str $stdin, *@args --> Hash) {
+    my $proc = Proc::Async.new($*EXECUTABLE.Str, $program, |@args, :w);
     my ($out, $err) = '', '';
     $proc.stdout.tap(-> $chunk { $out ~= $chunk });
     $proc.stderr.tap(-> $chunk { $err ~= $chunk });
@@ -20,6 +21,10 @@ sub cli(Str $stdin, *@args --> Hash) {
     $proc.close-stdin;
     my $result = await $done;
     %( :$out, :$err, status => $result.exitcode );
+}
+
+sub cli(Str $stdin, *@args --> Hash) {
+    run-script($script, $stdin, |@args);
 }
 
 subtest 'stdin, empty input and multiple files' => {
@@ -97,4 +102,17 @@ subtest 'text reports render log controls visibly' => {
     nok (%text<out>.contains($esc) || %text<out>.contains($c1) || %text<out>.contains($tab)),
         'the text report contains none of the tested raw controls';
     ok %text<out>.contains('$0.0000'), 'human cost presentation still uses four decimals';
+};
+
+subtest 'I/O lesson samples lines without emitting raw terminal controls' => {
+    my $path = $*TMPDIR.add("swarm-log-lesson-$*PID.log");
+    LEAVE $path.unlink;
+    my $esc = 27.chr;
+    my $c1 = 155.chr;
+    $path.spurt("before{$esc}after{$c1}\nsecond line\n");
+
+    my %lesson = run-script($io-lesson, '', '--limit=1', $path.Str);
+    is %lesson<status>, 0, 'the lesson reads a supplied file';
+    is %lesson<err>, '', 'nothing written to stderr';
+    is %lesson<out>, 'before\x[1B]after\x[9B]' ~ "\n", 'first line is safely rendered';
 };

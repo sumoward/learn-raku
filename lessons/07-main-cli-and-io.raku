@@ -1,3 +1,5 @@
+use lib $?FILE.IO.parent.parent.add('lib').Str;
+
 my $demo = $?FILE.IO.parent.parent.add('examples/swarm.log').Str;
 
 sub USAGE() {
@@ -7,19 +9,22 @@ sub USAGE() {
 
 # Positional parameters receive file names; named parameters are CLI options.
 sub MAIN(Str $file = $demo, Int :$limit = 3) {
+    use SwarmLog;
+
     if $limit < 1 {
         note '--limit must be a positive integer';  # note writes to stderr
         exit 2;
     }
     my $path = $file.IO;
     unless $path.f && $path.r {
-        note "Cannot read log file: $file";
+        note 'Cannot read log file: ' ~ visible-text($file);
         exit 1;
     }
 
     # lines yields a lazy sequence. head stops after $limit lines.
     for $path.lines.head($limit) -> $line {
-        say $line;
+        # Render controls visibly so a log line cannot act as a terminal command.
+        say visible-text($line);
     }
 }
 

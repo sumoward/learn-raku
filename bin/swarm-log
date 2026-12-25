@@ -7,17 +7,9 @@
 
 use lib $?FILE.IO.parent.parent.add('lib').Str;
 
-sub visible-text(Str $text --> Str) {
-    $text.ords.map(-> $codepoint {
-        my $char = $codepoint.chr;
-        $codepoint < 32 || 127 <= $codepoint <= 159
-            || $char.uniprop('General_Category') eq any(<Cf Zl Zp>)
-            ?? sprintf('\\x[%02X]', $codepoint)
-            !! $char;
-    }).join;
-}
-
 sub read-lines($source, Str $label --> Seq) {
+    use SwarmLog;
+
     gather {
         CATCH {
             default {

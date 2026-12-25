@@ -10,6 +10,16 @@
 
 unit module SwarmLog;
 
+sub visible-text(Str $text --> Str) is export {
+    $text.ords.map(-> $codepoint {
+        my $char = $codepoint.chr;
+        $codepoint < 32 || 127 <= $codepoint <= 159
+            || $char.uniprop('General_Category') eq any(<Cf Zl Zp>)
+            ?? sprintf('\\x[%02X]', $codepoint)
+            !! $char;
+    }).join;
+}
+
 # An enum is a real type in Raku: each value knows its name and its
 # ordinal, so severity comparisons are just numeric comparisons.
 enum Level is export <DEBUG INFO WARN ERROR>;
