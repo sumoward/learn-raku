@@ -1,6 +1,6 @@
 use Test;
 
-plan 6;
+plan 7;
 
 my $root = $?FILE.IO.absolute.IO.parent.parent;
 my $script = $root.add('bin/swarm-log').Str;
@@ -128,4 +128,21 @@ subtest 'I/O lesson samples lines without emitting raw terminal controls' => {
     is %lesson<status>, 0, 'the lesson reads a supplied file';
     is %lesson<err>, '', 'nothing written to stderr';
     is %lesson<out>, 'before\x[1B]after\x[9B]' ~ "\n", 'first line is safely rendered';
+};
+
+subtest 'I/O lesson distinguishes help from invalid arguments' => {
+    my %help = run-script($io-lesson, '', '--help');
+    is %help<status>, 0, 'help exits successfully';
+    ok %help<out>.starts-with('Usage:'), 'help writes usage to stdout';
+    is %help<err>, '', 'help leaves stderr empty';
+
+    my %invalid = run-script($io-lesson, '', '--limit=abc');
+    is %invalid<status>, 2, 'a noninteger limit is a usage error';
+    is %invalid<out>, '', 'no output for an invalid limit';
+    ok %invalid<err>.starts-with('Usage:'), 'invalid arguments write usage to stderr';
+
+    my %zero = run-script($io-lesson, '', '--limit=0');
+    is %zero<status>, 2, 'a nonpositive limit is a usage error';
+    is %zero<out>, '', 'no output for a nonpositive limit';
+    ok %zero<err>.contains('--limit must be a positive integer'), 'explains the range restriction';
 };

@@ -2,9 +2,10 @@ use lib $?FILE.IO.parent.parent.add('lib').Str;
 
 my $demo = $?FILE.IO.parent.parent.add('examples/swarm.log').Str;
 
-sub USAGE() {
-    say 'Usage: raku lessons/07-main-cli-and-io.raku [--limit=<Int>] [<log-file>]';
-    say 'Print up to three lines from the example log unless you specify a limit or file.';
+# Return usage text; Rakudo picks stdout for --help and stderr for invalid arguments.
+sub GENERATE-USAGE(&, | --> Str) {
+    'Usage: raku lessons/07-main-cli-and-io.raku [--limit=<Int>] [<log-file>]' ~ "\n"
+        ~ 'Print up to three lines from the example log unless you specify a limit or file.';
 }
 
 # Positional parameters receive file names; named parameters are CLI options.
@@ -28,5 +29,5 @@ sub MAIN(Str $file = $demo, Int :$limit = 3) {
     }
 }
 
-# Exercise: Try --help, --limit=1, and --limit=0. Inspect the status with echo $?.
+# Exercise: Try --help, --limit=abc, and --limit=0. Inspect the status with echo $?.
 # Exercise: Add a Bool :$numbered option that prefixes each line with its number.
