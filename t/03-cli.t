@@ -68,6 +68,12 @@ subtest 'severity and repeatable agent filters' => {
     is %agent<err>, '', 'does not try to open the agent name as a file';
     ok %agent<out>.contains('"agents": ["lead"]'), 'filters by the separated name';
 
+    my %agent-and-file = cli('', '--agent', 'lead', $example);
+    is %agent-and-file<status>, 0, 'separated agent name can precede a log file';
+    is %agent-and-file<err>, '', 'only the positional log file is opened';
+    ok %agent-and-file<out>.contains('by agent      : lead=3'),
+        'the example report includes just the lead events';
+
     my %mixed = cli($input, '--json', '--agent', 'lead', '--agent=worker-2');
     is %mixed<status>, 0, 'accepts mixed forms of repeated --agent';
     ok %mixed<out>.contains('"agents": ["lead", "worker-2"]'), 'both agent names are used';
