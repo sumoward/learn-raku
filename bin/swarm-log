@@ -6,33 +6,60 @@
 #   cat swarm.log | raku -Ilib bin/swarm-log --json --expect=lead,worker-1,worker-2,worker-3
 
 use lib $?FILE.IO.parent.parent.add('lib').Str;
-use SwarmLog;
+
+sub read-lines($source, Str $label --> Seq) {
+    use SwarmLog;
+
+    gather {
+        CATCH {
+            default {
+                note 'Cannot read ' ~ visible-text($label) ~ ': ' ~ visible-text(.message);
+                exit 1;
+            }
+        }
+        take $_ for $source.lines;
+    }
+}
+
+sub ARGS-TO-CAPTURE(&main, @args --> Capture) {
+    my $capture = &*ARGS-TO-CAPTURE(&main, @args);
+    my %named = $capture.hash;
+    # Normalize only --agent; older Rakudo may otherwise array-wrap Bool flags too.
+    %named<agent> = %named<agent>.list.map(*.Str).Array if %named<agent>:exists;
+    Capture.new(list => $capture.list, hash => %named);
+}
 
 # Raku builds the CLI from MAIN's signature: named parameters become
 # --options, Bool ones become flags, and --help is generated for free.
 sub MAIN(
     *@files,                       # log files (default: standard input)
     Bool  :$json = False,          # emit the summary as JSON
-    Level :$level = DEBUG,         # minimum level: DEBUG|INFO|WARN|ERROR
+    Str   :$level = 'DEBUG',       # minimum level: DEBUG|INFO|WARN|ERROR
     :@agent,                       # only these agents (repeatable)
     Str   :$expect,                # comma list of agents that should report
     Bool  :$fail-on-error = False, # exit 1 if any ERROR events were seen
 ) {
-    # MAIN coerces --level=WARN to the Level enum value for us, because
-    # the parameter is typed Level. (Typed Str would reject WARN: the
-    # exported enum name wins over the string. And :@agent must stay
-    # untyped — a typed Str :@agent does not collect repeated flags.)
+    # Keep enum names out of MAIN's argument parser's scope.
+    use SwarmLog;
 
-    # IO.lines is lazy: lines are pulled through the parser on demand,
-    # so a huge log never has to sit in memory all at once.
+    my $min-level = Level::{$level.uc};
+    unless $min-level.defined {
+        note "Invalid --level value '{visible-text($level)}': expected DEBUG, INFO, WARN, or ERROR";
+        exit 2;
+    }
+    if @agent.grep(*.chars == 0) {
+        note '--agent requires a nonempty agent name';
+        exit 2;
+    }
+
+    # Read lines on demand; parse-lines retains the parsed and rejected records.
     my @lines = @files
-        ?? @files.map({ .IO.lines.Slip })
-        !! $*IN.lines;
+        ?? @files.map({ read-lines(.Str.IO, "log file '$_'").Slip })
+        !! read-lines($*IN, 'standard input');
 
     my %parsed = parse-lines(@lines);
-    my @events = filter-events(%parsed<events>,
-        min-level => $level, agent => @agent);
-    my @expect = $expect ?? $expect.split(',').map(*.trim) !! ();
+    my @events = filter-events(%parsed<events>, :$min-level, :@agent);
+    my @expect = $expect.defined ?? $expect.split(',').map(*.trim).grep(*.chars) !! ();
     my %summary = summarise(@events, expect => @expect);
     %summary<unparsed> = %parsed<unparsed>.elems;
 
@@ -46,22 +73,22 @@ sub MAIN(
         say "  by level      : " ~ %summary<by-level>.keys.sort
                 .map({ "$_={%summary<by-level>{$_}}" }).join(' ');
         say "  by agent      : " ~ %summary<by-agent>.keys.sort
-                .map({ "$_={%summary<by-agent>{$_}}" }).join(' ');
+                .map({ "{visible-text($_)}={%summary<by-agent>{$_}}" }).join(' ');
         say "  missing agents: " ~ (%summary<missing-agents>
-                ?? %summary<missing-agents>.join(', ') !! '(none)')
+                ?? visible-text(%summary<missing-agents>.join(', ')) !! '(none)')
             if @expect;
         say "  total tokens  : {%summary<total-tokens>}";
         say sprintf "  total cost    : \$%.4f (exact Rat arithmetic)", %summary<total-cost>;
         if %summary<slowest> -> %slow {
-            say "  slowest       : %slow<agent> task=%slow<task> {%slow<seconds>}s — %slow<message>";
+            say visible-text("  slowest       : %slow<agent> task=%slow<task> {%slow<seconds>}s — %slow<message>");
         }
         if %summary<problems> {
             say "  problems ({%summary<problems>.elems}):";
-            say "    $_" for %summary<problems>.list;
+            say "    {visible-text($_)}" for %summary<problems>.list;
         }
         if %parsed<unparsed> {
             say "  unparsed lines:";
-            say "    $_" for %parsed<unparsed>.list;
+            say "    {visible-text($_)}" for %parsed<unparsed>.list;
         }
     }
 

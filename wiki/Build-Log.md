@@ -16,6 +16,6 @@
   repeated `--agent`, stdin, `--expect` missing-agent detection, and
   `--fail-on-error` exit code.
 - Community standards were already complete in the scaffold (including
-  `ACCESSIBILITY.md`); README replaced with the real one. CI staged at
-  `docs/github-actions-ci.yml` because the pushing GitHub App cannot
-  write `.github/workflows/`.
+  `ACCESSIBILITY.md`); the build replaced the placeholder README. The
+  original CI recipe was staged in the docs; the review moved it to
+  [the active workflow](https://github.com/sumoward/learn-raku/blob/master/.github/workflows/ci.yml).
