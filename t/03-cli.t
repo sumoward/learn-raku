@@ -63,6 +63,19 @@ subtest 'severity and repeatable agent filters' => {
     is %warn<status>, 0, 'accepts uppercase severity and repeated agents';
     ok %warn<out>.contains('"agents": ["worker-2"]'), 'both filters are applied';
 
+    my %agent = cli($input, '--agent', 'lead', '--json');
+    is %agent<status>, 0, 'accepts a separated agent name';
+    is %agent<err>, '', 'does not try to open the agent name as a file';
+    ok %agent<out>.contains('"agents": ["lead"]'), 'filters by the separated name';
+
+    my %mixed = cli($input, '--json', '--agent', 'lead', '--agent=worker-2');
+    is %mixed<status>, 0, 'accepts mixed forms of repeated --agent';
+    ok %mixed<out>.contains('"agents": ["lead", "worker-2"]'), 'both agent names are used';
+
+    my %missing = cli('', '--agent');
+    is %missing<status>, 2, 'missing agent name is a usage error';
+    ok %missing<err>.contains('--agent requires a nonempty agent name'), 'explains the missing name';
+
     my %error = cli($input, '--json', '--level', 'error');
     is %error<status>, 0, 'accepts a separated lower-case level';
     ok %error<out>.contains('"agents": ["worker-3"]'), 'lower-case level selects ERROR';

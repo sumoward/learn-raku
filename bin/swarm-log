@@ -21,13 +21,21 @@ sub read-lines($source, Str $label --> Seq) {
     }
 }
 
+sub ARGS-TO-CAPTURE(&main, @args --> Capture) {
+    my $capture = &*ARGS-TO-CAPTURE(&main, @args);
+    my %named = $capture.hash;
+    # Normalize only --agent; older Rakudo may otherwise array-wrap Bool flags too.
+    %named<agent> = %named<agent>.list.map(*.Str).Array if %named<agent>:exists;
+    Capture.new(list => $capture.list, hash => %named);
+}
+
 # Raku builds the CLI from MAIN's signature: named parameters become
 # --options, Bool ones become flags, and --help is generated for free.
 sub MAIN(
     *@files,                       # log files (default: standard input)
     Bool  :$json = False,          # emit the summary as JSON
     Str   :$level = 'DEBUG',       # minimum level: DEBUG|INFO|WARN|ERROR
-    :$agent,                       # only these agents (repeatable)
+    :@agent,                       # only these agents (repeatable)
     Str   :$expect,                # comma list of agents that should report
     Bool  :$fail-on-error = False, # exit 1 if any ERROR events were seen
 ) {
@@ -39,6 +47,10 @@ sub MAIN(
         note "Invalid --level value '{visible-text($level)}': expected DEBUG, INFO, WARN, or ERROR";
         exit 2;
     }
+    if @agent.grep(*.chars == 0) {
+        note '--agent requires a nonempty agent name';
+        exit 2;
+    }
 
     # Read lines on demand; parse-lines retains the parsed and rejected records.
     my @lines = @files
@@ -46,8 +58,7 @@ sub MAIN(
         !! read-lines($*IN, 'standard input');
 
     my %parsed = parse-lines(@lines);
-    my @agents = $agent.defined ?? $agent.list.map(*.Str) !! ();
-    my @events = filter-events(%parsed<events>, :$min-level, agent => @agents);
+    my @events = filter-events(%parsed<events>, :$min-level, :@agent);
     my @expect = $expect.defined ?? $expect.split(',').map(*.trim).grep(*.chars) !! ();
     my %summary = summarise(@events, expect => @expect);
     %summary<unparsed> = %parsed<unparsed>.elems;
